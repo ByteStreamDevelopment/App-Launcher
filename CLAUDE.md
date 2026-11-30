@@ -46,6 +46,9 @@
 - **Installationslogik**: APK herunterladen → `getPackageArchiveInfo` liefert Paketnamen → Zuordnung App→Paket in
   SharedPreferences → Installation über `PackageInstaller`-Session (ab API 31 `USER_ACTION_NOT_REQUIRED`).
   Update-Erkennung: Tag (ohne `v`) vs. `versionName` (`Versions.isNewer`, Vorabversion < fertige Version).
+  APK-Cache `cacheDir/apks` pro App+Version (`.part` → umbenennen, wird nach Erfolg gelöscht, max. 14 Tage).
+  Teilen (`install/ApkShare.kt`, FileProvider `${applicationId}.files`, nur `cacheDir/share`): installierte APK
+  (`sourceDir`, keine Splits) bzw. Download; nur kostenlose offene Apps als APK, sonst Link.
 - **Bauen in der Cloud-Sandbox**: Android SDK nach `/opt/android-sdk` installieren (cmdline-tools von dl.google.com;
   `platforms;android-35`, `build-tools;35.0.0`) und `local.properties` mit `sdk.dir=/opt/android-sdk` anlegen.
   Maven Central liefert gelegentlich 429 → einfach erneut bauen. Kein KVM → kein Emulator verfügbar.

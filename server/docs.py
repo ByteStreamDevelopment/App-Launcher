@@ -51,6 +51,14 @@ Entwicklern schreiben. Nur das automatische Installieren und Aktualisieren geht 
 im Tab <b>Updates</b>; „Alle aktualisieren“ erledigt alles auf einmal. Im Hintergrund prüft ByteDroide alle sechs
 Stunden und meldet sich mit einer Benachrichtigung (abschaltbar in den Einstellungen).</p>
 <p>Ab Android 12 laufen Updates von Apps, die ByteDroide installiert hat, ohne weitere Rückfrage.</p>
+<p>Jede Version wird nur einmal heruntergeladen: Brichst du die Installation ab oder tippst später erneut auf
+„Aktualisieren“, nimmt ByteDroide die bereits geladene Datei. Nach erfolgreicher Installation wird sie gelöscht.</p>
+<h2>Apps teilen</h2>
+<p>Auf jeder App-Seite oben rechts auf <b>Teilen</b> tippen. Kostenlose Apps kannst du als App-Datei per
+<b>Quick Share</b>, Bluetooth oder Messenger an Personen in der Nähe schicken – der Empfänger braucht dafür kein
+Internet. Ist die App installiert, wird deine installierte Version geteilt, ohne neuen Download. Kauf-Apps und Apps mit
+Freischalt-Code lassen sich nur als Link teilen. ByteDroide selbst teilst du unter <b>Einstellungen → ByteDroide
+teilen</b>.</p>
 <h2>Probleme beim Installieren</h2>
 <ul><li><b>„App nicht installiert“ / Paketkonflikt:</b> Die installierte App wurde mit einem anderen Schlüssel signiert
 (z. B. aus einer anderen Quelle). Einmal deinstallieren und über ByteDroide neu installieren.</li>

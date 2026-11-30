@@ -16,7 +16,9 @@ import com.bytestreamdevelopment.bytedroide.data.ThreadSummary
 import com.bytestreamdevelopment.bytedroide.data.StoreApp
 import com.bytestreamdevelopment.bytedroide.data.StoreSettings
 import com.bytestreamdevelopment.bytedroide.data.UserInfo
+import com.bytestreamdevelopment.bytedroide.data.Versions
 import com.bytestreamdevelopment.bytedroide.install.ApkInstaller
+import com.bytestreamdevelopment.bytedroide.install.ApkShare
 import com.bytestreamdevelopment.bytedroide.install.InstallEvent
 import com.bytestreamdevelopment.bytedroide.install.InstallEvents
 import com.bytestreamdevelopment.bytedroide.work.UpdateCheckWorker
@@ -470,6 +472,61 @@ class StoreViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    // --- Teilen (Quick Share, Bluetooth, Messenger …) -------------------------------
+
+    fun shareLink(app: StoreApp) =
+        ApkShare.shareLink(context, app.name, "${StoreSettings.SERVER_URL}/app/${app.fullName}")
+
+    /**
+     * Teilt die APK: bei installierten Apps direkt die installierte Datei (kein Download), sonst die heruntergeladene
+     * Version (landet im Cache und wird bei einer späteren Installation wiederverwendet).
+     */
+    fun shareApk(entry: AppEntry) {
+        val app = entry.app
+        if (!ApkShare.canShareApk(app)) {
+            shareLink(app)
+            return
+        }
+        if (_state.value.tasks.containsKey(app.fullName)) return
+        jobs[app.fullName] = viewModelScope.launch {
+            try {
+                val pkg = entry.packageName
+                var file = if (pkg != null && entry.state !is InstallState.NotInstalled) {
+                    ApkShare.fromInstalled(context, pkg, app.name)
+                } else {
+                    null
+                }
+                if (file == null) {
+                    setTask(app.fullName, Task.Downloading(0f))
+                    val apk = ApkInstaller.download(context, catalog.api(), app) { p ->
+                        setTask(app.fullName, Task.Downloading(p))
+                    }
+                    setTask(app.fullName, null)
+                    file = ApkShare.fromFile(context, apk, app.name, Versions.normalize(app.release.tag))
+                }
+                ApkShare.shareApk(context, file, "${app.name} teilen")
+            } catch (e: CancellationException) {
+                setTask(app.fullName, null)
+                throw e
+            } catch (e: Exception) {
+                setTask(app.fullName, null)
+                toast("${app.name}: ${e.message ?: "Teilen nicht möglich"}")
+            }
+        }
+    }
+
+    /** Teilt ByteDroide selbst (die installierte APK), damit Freunde den Store ohne Internet bekommen. */
+    fun shareStore() {
+        viewModelScope.launch {
+            val file = runCatching { ApkShare.fromInstalled(context, context.packageName, "ByteDroide") }.getOrNull()
+            if (file != null) {
+                ApkShare.shareApk(context, file, "ByteDroide teilen")
+            } else {
+                ApkShare.shareLink(context, "ByteDroide", "${StoreSettings.SERVER_URL}/download")
+            }
+        }
+    }
+
     fun cancel(fullName: String) {
         jobs.remove(fullName)?.cancel()
         setTask(fullName, null)
@@ -521,6 +578,7 @@ class StoreViewModel(application: Application) : AndroidViewModel(application) {
             is InstallEvent.WaitingForUser -> Unit
             is InstallEvent.Success -> {
                 setTask(event.fullName, null)
+                ApkInstaller.clear(context, event.fullName)
                 onResume()
                 toast("$name wurde installiert")
             }
