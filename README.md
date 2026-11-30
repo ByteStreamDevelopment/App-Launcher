@@ -13,7 +13,8 @@ Entwickler-Portal (Browser) ─┘   Konten, Rollen, Freigaben, Codes, Käufe (S
 
 **Für alle**
 - Apps entdecken (Suche, Kategorien), installieren, aktualisieren, öffnen, deinstallieren, „Alle aktualisieren“
-- Update-Prüfung im Hintergrund (alle 6 Stunden) mit Benachrichtigung
+- Update-Prüfung im Hintergrund (alle 6 Stunden) mit Benachrichtigung; jede Version wird nur einmal heruntergeladen
+- Apps teilen per Quick Share, Bluetooth oder Messenger (kostenlose Apps als APK, Kauf-/Code-Apps nur als Link)
 - Ohne Konto nutzbar für alle offenen, kostenlosen Apps
 
 **Mit Konto**

@@ -74,6 +74,16 @@ fun SettingsScreen(vm: StoreViewModel, snackbar: SnackbarHostState) {
             }
 
             HorizontalDivider()
+            Text("ByteDroide teilen", style = MaterialTheme.typography.titleMedium)
+            Text(
+                "Schick ByteDroide per Quick Share oder Bluetooth an Freunde in der Nähe – auch ohne Internet.",
+                style = MaterialTheme.typography.bodyMedium,
+            )
+            OutlinedButton(onClick = vm::shareStore, modifier = Modifier.fillMaxWidth()) {
+                Text("ByteDroide teilen")
+            }
+
+            HorizontalDivider()
             Text("Hilfe & Kontakt", style = MaterialTheme.typography.titleMedium)
             Column {
                 TextButton(onClick = { vm.openLegal("hilfe") }) { Text("Hilfe & Dokumentation") }

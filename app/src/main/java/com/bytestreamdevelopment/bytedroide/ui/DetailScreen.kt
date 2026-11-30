@@ -36,6 +36,11 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.getValue
+import androidx.compose.material.icons.filled.Share
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.foundation.layout.size
+import com.bytestreamdevelopment.bytedroide.install.ApkShare
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -47,9 +52,14 @@ import com.bytestreamdevelopment.bytedroide.data.InstallState
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun DetailScreen(entry: AppEntry?, task: Task?, state: UiState, vm: StoreViewModel, snackbar: SnackbarHostState) {
+    var shareOpen by rememberSaveable { mutableStateOf(false) }
+    if (shareOpen && entry != null) ShareDialog(entry, vm) { shareOpen = false }
     Scaffold(
         topBar = {
             BackTopBar(entry?.app?.name ?: "", onBack = { vm.back() }) {
+                if (entry != null) {
+                    IconButton(onClick = { shareOpen = true }) { Icon(Icons.Default.Share, "Teilen") }
+                }
                 if (entry?.app?.canManage == true && state.user?.isDeveloper == true) {
                     IconButton(onClick = { vm.navigate(Screen.DevApp(entry.app.fullName)) }) {
                         Icon(Icons.Default.Create, "App verwalten")
@@ -257,4 +267,46 @@ private fun ContactCard(entry: AppEntry, state: UiState, vm: StoreViewModel) {
         }
     }
     kind?.let { k -> ContactDeveloperDialog(entry, k, vm) { kind = null } }
+}
+
+@Composable
+private fun ShareDialog(entry: AppEntry, vm: StoreViewModel, onDismiss: () -> Unit) {
+    val app = entry.app
+    val apk = ApkShare.canShareApk(app)
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("${app.name} teilen") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (apk) {
+                    Text(
+                        "Per Quick Share, Bluetooth oder Messenger an Personen in der Nähe senden – " +
+                            "auch ohne Internet beim Empfänger." +
+                            if (entry.state is InstallState.NotInstalled) "" else " Es wird deine installierte Version geteilt.",
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                    Button(onClick = { onDismiss(); vm.shareApk(entry) }, modifier = Modifier.fillMaxWidth()) {
+                        Icon(Icons.Default.Share, null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text("App-Datei teilen (Quick Share)")
+                    }
+                } else {
+                    Text(
+                        if (app.isPaid) "Kauf-Apps können nur als Link geteilt werden." else
+                            "Diese App braucht einen Freischalt-Code und kann nur als Link geteilt werden.",
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                }
+                OutlinedButton(onClick = { onDismiss(); vm.shareLink(app) }, modifier = Modifier.fillMaxWidth()) {
+                    Text("Link teilen")
+                }
+                if (apk) {
+                    Hint("Der Empfänger muss die Installation aus unbekannten Quellen erlauben. Updates bekommt er, " +
+                        "wenn er ByteDroide installiert.")
+                }
+            }
+        },
+        confirmButton = {},
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Schließen") } },
+    )
 }

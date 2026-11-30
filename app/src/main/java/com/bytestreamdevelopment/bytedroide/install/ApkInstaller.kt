@@ -17,17 +17,62 @@ import kotlin.coroutines.coroutineContext
 
 object ApkInstaller {
 
-    /** Lädt die APK herunter. [onProgress] erhält 0..1 oder null (Größe unbekannt). */
+    private const val CACHE_DIR = "apks"
+    private const val MAX_AGE_MS = 14L * 24 * 60 * 60 * 1000
+
+    private fun safe(text: String) = text.replace(Regex("[^A-Za-z0-9._-]"), "_")
+
+    /** Präfix aller Cache-Dateien einer App ("owner_name@"). */
+    private fun prefix(fullName: String) = safe(fullName).take(80) + "@"
+
+    /** Cache-Datei für genau diese Version und APK der App. */
+    fun cacheFile(context: Context, app: StoreApp): File {
+        val dir = File(context.cacheDir, CACHE_DIR).apply { mkdirs() }
+        val key = "${app.release.tag}|${app.release.apk.name}|${app.release.apk.size}"
+        val name = prefix(app.fullName) + safe(app.release.tag).take(40) + "-" +
+            Integer.toHexString(key.hashCode()) + ".apk"
+        return File(dir, name)
+    }
+
+    /** Bereits vollständig heruntergeladene, gültige APK dieser Version (oder null). */
+    fun cached(context: Context, app: StoreApp): File? {
+        val file = cacheFile(context, app)
+        if (!file.isFile || file.length() == 0L) return null
+        // Fertige Dateien entstehen nur per Umbenennen nach vollständigem Download; zusätzlich muss es eine APK sein.
+        return if (inspect(context, file) != null) file else null.also { file.delete() }
+    }
+
+    /** Löscht alle zwischengespeicherten APKs einer App (z. B. nach erfolgreicher Installation). */
+    fun clear(context: Context, fullName: String) {
+        val p = prefix(fullName)
+        File(context.cacheDir, CACHE_DIR).listFiles()?.filter { it.name.startsWith(p) }?.forEach { it.delete() }
+    }
+
+    /**
+     * Liefert die APK – aus dem Cache, wenn diese Version schon heruntergeladen wurde (z. B. wenn die Installation
+     * abgebrochen oder die Bestätigung weggeklickt wurde), sonst per Download. [onProgress] erhält 0..1 oder null
+     * (Größe unbekannt).
+     */
     suspend fun download(
         context: Context,
         api: StoreApi,
         app: StoreApp,
         onProgress: (Float?) -> Unit,
     ): File = withContext(Dispatchers.IO) {
-        val dir = File(context.cacheDir, "apks").apply { mkdirs() }
-        // Alte Downloads aufräumen
-        dir.listFiles()?.forEach { it.delete() }
-        val file = File(dir, app.fullName.replace('/', '_') + ".apk")
+        val dir = File(context.cacheDir, CACHE_DIR).apply { mkdirs() }
+        val now = System.currentTimeMillis()
+        // Sehr alte Downloads aufräumen
+        dir.listFiles()?.filter { now - it.lastModified() > MAX_AGE_MS }?.forEach { it.delete() }
+        cached(context, app)?.let {
+            onProgress(1f)
+            return@withContext it
+        }
+        val file = cacheFile(context, app)
+        // Ältere Versionen dieser App werden nicht mehr gebraucht
+        val p = prefix(app.fullName)
+        dir.listFiles()?.filter { it.name.startsWith(p) && it != file }?.forEach { it.delete() }
+        // Erst in eine .part-Datei laden: ein abgebrochener Download gilt nie als fertig.
+        val part = File(dir, file.name + ".part")
 
         val conn = api.openDownload(app.fullName, app.release.apk.name)
         try {
@@ -41,9 +86,10 @@ object ApkInstaller {
                 }
                 throw ApiException(code, msg)
             }
-            val total = conn.contentLengthLong.takeIf { it > 0 } ?: app.release.apk.size.takeIf { it > 0 }
+            val announced = conn.contentLengthLong.takeIf { it > 0 }
+            val total = announced ?: app.release.apk.size.takeIf { it > 0 }
             conn.inputStream.use { input ->
-                file.outputStream().use { output ->
+                part.outputStream().use { output ->
                     val buffer = ByteArray(64 * 1024)
                     var done = 0L
                     var lastReported = -1
@@ -63,10 +109,15 @@ object ApkInstaller {
                             onProgress(null)
                         }
                     }
+                    if (announced != null && done != announced) {
+                        throw ApiException(0, "Download unvollständig – bitte erneut versuchen")
+                    }
                 }
             }
-        } catch (e: Throwable) {
             file.delete()
+            if (!part.renameTo(file)) throw IllegalStateException("Download konnte nicht gespeichert werden")
+        } catch (e: Throwable) {
+            part.delete()
             throw e
         } finally {
             conn.disconnect()
